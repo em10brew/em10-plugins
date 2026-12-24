@@ -519,14 +519,9 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 	api = a;
 	buf = a->alloc(BUF);
 	self->name = "SYSDUMP";
-	if (a->version >= 6) {
-		self->title = "System dump";
-		self->desc = "Writes flash, RAM and registers to the card: pick a stage and take one picture.";
-		self->icon = EM_ICON_CHIP;
-	}
 	self->settings = settings;
 	self->nsettings = 1;
 	self->on_ycc = on_ycc;
-	if (!buf) a->log("sysdump: no room for its buffer");
+	if (!buf) return 1;
 	return 0;
 }

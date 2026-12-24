@@ -3,7 +3,12 @@
 same plugin built for the host on the same picture; the two must match byte
 for byte.
 
-  python3 selftest.py [--plugin partcol|rawmono|filmsim] [--extra N] [PHOTO.jpg] [Setting=Option …]
+  python3 selftest.py                       every picture plugin, at the same time
+  python3 selftest.py [--plugin NAME[+NAME]] [--extra N] [PHOTO.jpg] [Setting=Option ...]
+
+NAME is partcol, filmsim, rawmono or template; rawmono+filmsim loads both, and
+the host runs them in the order given, which is the order the loader has to
+get right: raw plugins first, whatever the files are called.
 
 --extra N sets property 0x2A5 to N before the plugins load, as choosing one
 of the Picture Mode entries patch.py picture-modes adds does (0x10-0x17 the
@@ -12,28 +17,25 @@ splashes, 0x18 Raw Mono); the host build reports the same.
 Raw plugins also get a 12-bit RGGB raw frame made from the picture (linear
 light, black 256, an 8-photosite margin), the way the loader hands one over.
 
-The emulator boots the patched firmware with build/ as the card's PLUGINS
-folder, gets the picture into RAM (in the 0xFF padding at 0x7E8DA000, used
-by nothing in the emulator runs), points the loader's self-test words at
-it, and opens Setup > Homebrew, where the loader runs the plugins on it.
-Writes out/emu.png, out/ref.png and out/in.png (Y Cb Cr 4:2:2 -> RGB).
-Uses the newest patched/OLY_E_113_1400_adabitN.BIN unless EM10_BIN is set."""
-import os, shutil, struct, subprocess, sys
+The emulator boots with the plugins in the card's PLUGINS folder, gets the
+picture into RAM (in the 0xFF padding at 0x7E8DA000, used by nothing in the
+emulator runs), points the loader's self-test words at it, and opens Setup >
+Homebrew, where the loader runs the plugins on it. Writes in.png, ref.png and
+emu.png to out/self-NAME/ (Y Cb Cr 4:2:2 -> RGB). emurun.py picks the build."""
+import os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image
+import emurun
+from emurun import HOMEBREW, ROOT, folder, symbols, timeline
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-BUILD = ROOT / 'plugins/build'
-OUT = HERE / 'out'
 W, H = 384, 288
 ADDR = 0xBE8DA000
 EXTRA_AT = 0.02
 RAWADDR = 0xBE912000
 MARGIN = 8
-sys.path.insert(0, str(ROOT / 'emu'))
-from core import Core  # noqa: E402
 
 PLUGINS = {
     'partcol': ('PARTCOL', {'Color': ['Off', 'Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Magenta'],
@@ -47,6 +49,8 @@ PLUGINS = {
                 {'Look': 'Chrome', 'Grain': 'Fine'}, False),
     'rawmono': ('RAWMONO', {'RawMono': ['Off', 'On'], 'Tone': ['Low', 'Normal', 'High']},
                 {'RawMono': 'On', 'Tone': 'Normal'}, True),
+    'template': ('TEMPLATE', {'Brighten': ['Off', 'On'], 'Amount': [str(n) for n in range(-50, 51, 5)]},
+                 {'Brighten': 'On', 'Amount': '35'}, False),
 }
 
 
@@ -120,78 +124,77 @@ def test_picture(photo):
     return (rgb * 255).astype(np.uint8)
 
 
-def main():
-    args = sys.argv[1:]
-    name = 'partcol'
-    extra = 0
-    while args[:1] in (['--plugin'], ['--extra']):
-        if args[0] == '--plugin':
-            name = args[1]
-        else:
-            extra = int(args[1], 0)
-        args = args[2:]
-    emp, SETTINGS, defaults, wants_raw = PLUGINS[name]
-    photo = next((a for a in args if '=' not in a), None)
-    chosen = dict(defaults, **dict(a.split('=', 1) for a in args if '=' in a))
-    values = [SETTINGS[k].index(chosen.get(k, SETTINGS[k][0])) for k in SETTINGS]
-    OUT.mkdir(exist_ok=True)
+def one(names, extra=0, photo=None, chosen=None):
+    """(passed, what to print)"""
+    tag = 'self-' + '+'.join(names)
+    out = emurun.OUT / tag
+    out.mkdir(parents=True, exist_ok=True)
     pic = test_picture(photo)
     ycc = to_ycc(pic)
-    (OUT / 'in.yuv').write_bytes(ycc)
-    to_rgb(ycc).save(OUT / 'in.png')
-    rawargs = ['-', '0', '0', '0', '0']
-    if wants_raw:
-        raw, rw, rh = mosaic(pic)
-        (OUT / 'in.raw').write_bytes(pack12(raw))
-        rawargs = [str(OUT / 'in.raw'), str(rw), str(rh), str(MARGIN), str(MARGIN)]
+    (out / 'in.yuv').write_bytes(ycc)
+    to_rgb(ycc).save(out / 'in.png')
+    raw, rw, rh = mosaic(pic)
+    (out / 'in.raw').write_bytes(pack12(raw))
+    wants_raw = any(PLUGINS[n][3] for n in names)
 
-    subprocess.run(['cc', '-O2', '-o', OUT / 'ref', HERE / 'ref.c', *sorted((ROOT / 'plugins' / name).glob('*.c'))], check=True)
-    os.environ['EM10_EXTRA'] = str(extra)
-    subprocess.run([OUT / 'ref', OUT / 'in.yuv', str(W), str(H), OUT / 'ref.yuv', *rawargs] + [str(v) for v in values], check=True)
-    ref = (OUT / 'ref.yuv').read_bytes()
-    to_rgb(ref).save(OUT / 'ref.png')
+    lines, card, src = [], [], out / 'in.yuv'
+    for n in names:
+        emp, sets, defaults, is_raw = PLUGINS[n]
+        now = {k: (chosen or {}).get(k, defaults.get(k, sets[k][0])) for k in sets}
+        lines.append(f'  {n} {now}')
+        card += [f'{emp}=On'] + [f'{emp} {k}={v}' for k, v in now.items()]
+        ref = out / f'ref-{n}'
+        subprocess.run(['cc', '-O2', '-w', '-o', ref, HERE / 'ref.c', *sorted((ROOT / 'plugins' / n).glob('*.c'))], check=True)
+        rawargs = [str(out / 'in.raw'), str(rw), str(rh), str(MARGIN), str(MARGIN)] if is_raw else ['-', '0', '0', '0', '0']
+        dst = out / f'ref-{n}.yuv'
+        subprocess.run([ref, src, str(W), str(H), dst, *rawargs] + [str(sets[k].index(now[k])) for k in sets],
+                       check=True, env=dict(os.environ, EM10_EXTRA=str(extra)))
+        src = dst
+    ref = src.read_bytes()
+    to_rgb(ref).save(out / 'ref.png')
 
-    sd = OUT / 'sd'
-    shutil.rmtree(sd, ignore_errors=True)
-    (sd / 'PLUGINS').mkdir(parents=True)
-    shutil.copy(BUILD / f'{emp}.EMP', sd / 'PLUGINS')
-    (sd / 'PLUGINS/LOAD.TXT').write_text(f'{emp}.EMP\r\n')
-    (sd / 'PLUGINS/SETTINGS.TXT').write_text(
-        ''.join(f'{emp} {k}={SETTINGS[k][v]}\r\n' for k, v in zip(SETTINGS, values)))
-    sym = {l.split()[2]: int(l.split()[0], 16) for l in (BUILD / 'loader.sym').read_text().splitlines()}
-    words = [('_selftest_w', W), ('_selftest_h', H), ('_selftest_addr', ADDR)]
-    loads = f'{OUT / "in.yuv"}@{ADDR:08x}'
+    sym = symbols()
+    words = [(sym['_selftest_w'], W), (sym['_selftest_h'], H), (sym['_selftest_addr'], ADDR)]
+    loads = f'{out / "in.yuv"}@{ADDR:08x}'
     if wants_raw:
         d = [RAWADDR, 0, 0x107 | rw << 16, rw | rh << 16, W | H << 16, 0, (MARGIN + W // 2) | (MARGIN + H // 2) << 16]
         words = [(sym['_selftest_raw'] + 4 * i, v) for i, v in enumerate(d) if v] + words
-        loads += f',{OUT / "in.raw"}@{RAWADDR:08x}'
-    poke = ','.join(f'{(sym[n] if isinstance(n, str) else n):08x}={v:x}@0.05' for n, v in words)
+        loads += f',{out / "in.raw"}@{RAWADDR:08x}'
+    pokes = [(0.05, a, v) for a, v in words]
     if extra:
-        # property 0x2A5 is the byte at 0x609B8165; set it after the settings
-        # are restored (0.012 s) and before the boot-time mode notify, where
-        # the loader reads it (0.028 s)
-        poke += f',609b8164={extra << 8:x}@{EXTRA_AT}'
-    keys = 'm d d d d r d d d d d d o'.split()
-    script = OUT / 'keys.txt'
-    script.write_text('10 :\n' + ''.join(f'{10.5 + i:.1f} app key {k}\n' for i, k in enumerate(keys)))
-    env = dict(os.environ, EMU_SD=str(sd), EMU_LOAD=loads, EMU_POKE=poke)
-    core = OUT / 'core'
-    fw = os.environ.get('EM10_BIN') or max((ROOT / 'patched').glob('OLY_E_113_1400_adabit*.BIN'),
-                                           key=lambda p: int(p.stem.rsplit('adabit', 1)[1] or 0))
-    log = subprocess.run([ROOT / 'emu/em10emu', '-s', '40', '-i', script, '-m', core, '-N', ROOT / 'emu-state/nand.img',
-                          ROOT / 'patched/OLY_E_113_1400.dissected', fw],
-                         env=env, capture_output=True, text=True, errors='replace')
-    (OUT / 'emu.log').write_text(log.stdout + log.stderr)
-    c = Core(core)
-    done = c.u32(sym['_selftest_done'])
+        # what the mode-change notify leaves for the plugins
+        pokes.append((9, sym['_picture_extra'], extra))
+    c, log = emurun.run(tag, timeline(HOMEBREW), folder(tag, [PLUGINS[n][0] for n in names], card),
+                        pokes=pokes, load=loads, end=40)
     emu = c.read(ADDR, W * H * 2)
-    to_rgb(emu).save(OUT / 'emu.png')
+    to_rgb(emu).save(out / 'emu.png')
     diff = sum(a != b for a, b in zip(emu, ref))
     changed = sum(a != b for a, b in zip(ref, ycc))
-    print(f'firmware {Path(fw).name}')
-    print(f'settings {dict(zip(SETTINGS, (SETTINGS[k][v] for k, v in zip(SETTINGS, values))))}')
-    print(f'self-test ran: {bool(done)}; bytes changed by the plugin: {changed}; emulator vs host: {diff} differ')
-    sys.exit(0 if done and diff == 0 and changed else 1)
+    done = bool(c.u32(sym['_selftest_done']))
+    ok = done and diff == 0 and changed > 0 and 'misaligned' not in log
+    lines.insert(0, f'{"ok  " if ok else "FAIL"} {"+".join(names)}' + (f' (0x2A5 = {extra:#x})' if extra else ''))
+    lines.append(f'  ran: {done}; bytes the plugin changes: {changed}; emulator and host differ in: {diff}')
+    return ok, '\n'.join(lines)
+
+
+def main():
+    args = sys.argv[1:]
+    names, extra = None, 0
+    while args[:1] in (['--plugin'], ['--extra']):
+        if args[0] == '--plugin':
+            names = args[1].split('+')
+        else:
+            extra = int(args[1], 0)
+        args = args[2:]
+    print(f'firmware {emurun.firmware()[1].name}')
+    if names:
+        jobs = [(names, extra, next((a for a in args if '=' not in a), None), dict(a.split('=', 1) for a in args if '=' in a))]
+    else:
+        jobs = [(['partcol'],), (['filmsim'],), (['rawmono'],), (['template'],), (['rawmono', 'filmsim'],)]
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(lambda j: one(*j), jobs))
+    print('\n'.join(t for _, t in results))
+    sys.exit(0 if all(ok for ok, _ in results) else 1)
 
 
 main()

@@ -2,9 +2,10 @@ em10-plugins
 ============
 
 Plugins for the E-M10 loader. Each one is a tiny freestanding C program that
-the loader runs on the camera off the SD card, with no reflash. Build them, drop
-the .EMP files and LOAD.TXT into C:\PLUGINS\ on the card, and they come up with
-the camera and get a card on the Homebrew page.
+the loader runs on the camera off the SD card, with no reflash. Build them and drop
+the .EMP files into C:\PLUGINS\ on the card. The loader finds them when the camera
+turns on and gives each one a card on the Homebrew page, where you can switch it
+on or off.
 
 You need the loader installed first. That's em10-exploit, and the walkthrough
 is on the wiki:
@@ -40,22 +41,38 @@ What's here
 Building
 --------
 
-You need an mn10300-elf GCC on PATH (em10-fw's setup.sh builds the binutils but
-not the compiler; build one with crosstool-NG, or take the pre-built .EMP files
-from the release):
+You need python3 with Pillow, and an mn10300-elf GCC on PATH. em10-toolchain has
+one to download:
 
-    make                       # -> build/*.EMP and LOAD.TXT
+    https://github.com/em10brew/em10-toolchain
+
+    make                       # -> build/*.EMP
     make TOOLCHAIN=/path/to/mn10300-elf-
 
-Then copy build/*.EMP and build/LOAD.TXT to C:\PLUGINS\ on the card.
+Then copy build/*.EMP to C:\PLUGINS\ on the card. Every push here is built too, and
+the .EMP files are under Artifacts on the Actions run.
 
 Write your own
 --------------
 
+    make new NAME=foo          # a plugin that already works, in foo/
+    make                       # -> build/FOO.EMP
+
+A plugin is a folder with C in it, a plugin.toml (its name, version, author,
+description, compatible firmware and logo) and the logo. The keys are explained at
+
+    https://em10.adabit.org/write-a-plugin.html
+
 sdk/ here is a copy of em10-loader's SDK, and em10.h is the whole API. The
 smallest plugins are about eighty lines: flat/flat.c and hwkey/hwkey.c each
-register a setting or two and act on a callback. emp.py packs your built ELF into
-an EMP; the loader does the rest. If you add a plugin, open a PR, and if it's
+register a setting or two and act on a callback. emp.py packs the built ELF, the
+plugin.toml and the logo into an EMP, and emp.py --info shows what one says about
+itself.
+
+test/ runs the loader and every plugin in em10emu. Clone this repo as plugins/
+inside an em10-fw checkout, with the loader's files in plugins/build/.
+
+If you add a plugin, open a PR, and if it's
 doing something new on the hardware, write it up on the wiki so the next person
 doesn't start from zero.
 

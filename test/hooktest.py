@@ -12,20 +12,13 @@ Homebrew page, carries them out. What the lens task does with the request is
 the firmware's own code; with no lens mounted its answer is an error status,
 which is still the whole way there and back. Writes out/hook-*.log and
 out/hook-*.png, prints what it checked and exits 1 on a mismatch.
-Uses the newest patched/OLY_E_113_1400_adabitN.BIN unless EM10_BIN is set."""
-import os, shutil, struct, subprocess, sys
-from pathlib import Path
+emurun.py picks the build."""
+import struct, sys
+import emurun
+from emurun import HOMEBREW, OUT, folder, symbols, timeline
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-BUILD = ROOT / 'plugins/build'
-OUT = HERE / 'out'
 TEXT = 0xBE8DA000          # 0xFF padding nothing uses in the emulator runs
-sys.path.insert(0, str(ROOT / 'emu'))
-from core import Core  # noqa: E402
-
-HOMEBREW = 'm d d d d r d d d d d d o'.split()   # MENU > Setup > Homebrew
-SYM = {l.split()[2]: int(l.split()[0], 16) for l in (BUILD / 'loader.sym').read_text().splitlines()}
+SYM = symbols()
 ok = True
 
 
@@ -38,33 +31,13 @@ def check(what, got, want):
 
 def run(name, keys, pokes, plugins, settings, load=None):
     """keys: [(seconds, key)], pokes: [(seconds, symbol or address, value)]"""
-    sd = OUT / f'hook-{name}-sd'
-    shutil.rmtree(sd, ignore_errors=True)
-    (sd / 'PLUGINS').mkdir(parents=True)
-    for p in plugins:
-        shutil.copy(BUILD / f'{p}.EMP', sd / 'PLUGINS')
-    (sd / 'PLUGINS/LOAD.TXT').write_text(''.join(f'{p}.EMP\r\n' for p in plugins))
-    (sd / 'PLUGINS/SETTINGS.TXT').write_text(''.join(f'{s}\r\n' for s in settings))
-    script = OUT / f'hook-{name}.txt'
-    script.write_text('10 :\n' + ''.join(f'{t:.1f} app key {k}\n' for t, k in keys))
-    env = dict(os.environ, EMU_SD=str(sd), EMU_MISALIGN='stop')
-    if pokes:
-        env['EMU_POKE'] = ','.join(f'{(SYM[a] if isinstance(a, str) else a):08x}={v & 0xffffffff:x}@{t}' for t, a, v in pokes)
-    if load:
-        env['EMU_LOAD'] = load
-    fw = os.environ.get('EM10_BIN') or max((ROOT / 'patched').glob('OLY_E_113_1400_adabit*.BIN'),
-                                           key=lambda p: int(p.stem.rsplit('adabit', 1)[1] or 0))
-    core = OUT / f'hook-{name}.core'
-    end = max(t for t, _ in keys) + 4
-    r = subprocess.run([ROOT / 'emu/em10emu', '-s', f'{end:.1f}', '-i', script, '-m', core, '-N',
-                        ROOT / 'emu-state/nand.img', ROOT / 'patched/OLY_E_113_1400.dissected', fw],
-                       env=env, capture_output=True, text=True, errors='replace')
-    (OUT / f'hook-{name}.log').write_text(r.stdout + r.stderr)
-    subprocess.run([sys.executable, ROOT / 'emu/shot.py', core, OUT / f'hook-{name}.png'], check=True)
+    sd = folder(f'hook-{name}', plugins, settings)
+    c, out = emurun.run(f'hook-{name}', keys, sd, load=load, end=max(t for t, _ in keys) + 4,
+                        pokes=[(t, SYM[a] if isinstance(a, str) else a, v) for t, a, v in pokes])
     log = sd / 'PLUGINS/PLUGINS.LOG'
-    print(f'{name}: {Path(fw).name}, emulator exit {r.returncode}')
-    check('no misaligned access', 'misaligned' in r.stdout + r.stderr, False)
-    return Core(core), log.read_text(errors='replace') if log.exists() else ''
+    print(f'{name}: {emurun.firmware()[1].name}')
+    check('no misaligned access', 'misaligned' in out, False)
+    return c, log.read_text(errors='replace') if log.exists() else ''
 
 
 def s32(c, addr):
@@ -90,7 +63,7 @@ def focus():
         t += 2.5                                        # the GUI stops taking keys near 55 s
     keys += [(t, 'm'), (t + 1, 'o'), (t + 2, 'm')]      # the last answers into the log
     c, log = run('focus', keys, pokes, ['FOCUSBKT'],
-                 ['FOCUSBKT FcsBkt=Plus', 'FOCUSBKT Step=20', 'FOCUSBKT Shots=5'],
+                 ['FOCUSBKT=On', 'FOCUSBKT FcsBkt=Plus', 'FOCUSBKT Step=20', 'FOCUSBKT Shots=5'],
                  load=f'{OUT / "hook-focus.bin"}@{TEXT:08x}')
     print(log)
     check('commands run', c.u32(SYM['_selftest_cmds']), len(cmds))

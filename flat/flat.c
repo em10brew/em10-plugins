@@ -72,11 +72,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 {
 	api = a;
 	self->name = "FLAT";
-	if (a->version >= 6) {
-		self->title = "Flat colour";
-		self->desc = "Lowers the chroma of the Flat picture mode further, for grading later.";
-		self->icon = EM_ICON_CONTRAST;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->active = active;

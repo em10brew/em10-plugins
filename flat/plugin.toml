@@ -1,0 +1,9 @@
+id = "FLAT"
+name = "Flat color"
+version = "1.0"
+author = "cmdada"
+description = "Lowers the chroma of the Flat picture mode further, for grading later."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"
+uses = ["chroma-curves"]

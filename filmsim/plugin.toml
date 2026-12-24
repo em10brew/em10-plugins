@@ -1,0 +1,8 @@
+id = "FILMSIM"
+name = "Film looks"
+version = "1.0"
+author = "cmdada"
+description = "Color and tone recipes in the spirit of film stocks, with optional grain. JPEG only."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"

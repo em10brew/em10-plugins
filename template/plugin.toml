@@ -1,0 +1,8 @@
+id = "TEMPLATE"
+name = "New plugin"
+version = "0.1"
+author = "you"
+description = "What it does, in a sentence or two."
+firmware = ["E-M10 1.4"]
+api = 8
+logo = "logo.png"

@@ -33,6 +33,7 @@ int main(int argc, char **argv)
 	int w = atoi(argv[2]), h = atoi(argv[3]);
 	u8 *img = slurp(argv[1], (size_t)w * h * 2);
 	for (u32 i = 0; i < p.nsettings && 10 + (int)i < argc; i++) p.settings[i].value = atoi(argv[10 + i]);
+	for (u32 i = 0; p.on_setting && i < p.nsettings; i++) p.on_setting(i);
 	struct em_ycc y = { img, (u32)w * 2, (u16)w, (u16)h };
 	struct em_raw r = { 0 };
 	if (argv[5][0] != '-') {

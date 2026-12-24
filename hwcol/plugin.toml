@@ -1,0 +1,9 @@
+id = "HWCOL"
+name = "Color splash"
+version = "1.0"
+author = "cmdada"
+description = "Black and white that keeps one color, done by the image processor: instant, and visible in live view."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"
+uses = ["color-key", "chroma-curves"]

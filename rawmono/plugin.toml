@@ -1,0 +1,8 @@
+id = "RAWMONO"
+name = "Raw monochrome"
+version = "1.0"
+author = "cmdada"
+description = "Black and white from the raw photosites, one per pixel and no demosaic."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"

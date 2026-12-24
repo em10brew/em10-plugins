@@ -125,11 +125,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 {
 	api = a;
 	self->name = "HWCOL";
-	if (a->version >= 6) {
-		self->title = "Colour splash";
-		self->desc = "Black and white that keeps one colour, done by the image processor: instant, and visible in live view.";
-		self->icon = EM_ICON_COLOR;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->active = active;

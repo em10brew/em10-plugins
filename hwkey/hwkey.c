@@ -72,11 +72,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 {
 	(void)a;
 	self->name = "HWKEY";
-	if (a->version >= 6) {
-		self->title = "Colour key test";
-		self->desc = "Steps through the colour key registers of the image processor, for mapping them.";
-		self->icon = EM_ICON_SCIENCE;
-	}
 	self->settings = settings;
 	self->nsettings = 1;
 	self->active = active;

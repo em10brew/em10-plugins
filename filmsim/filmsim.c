@@ -110,11 +110,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 	split_mem = a->alloc(512);
 	if (!lut_mem || !tone_mem || !split_mem) return 1;
 	self->name = "FILMSIM";
-	if (a->version >= 6) {
-		self->title = "Film looks";
-		self->desc = "Colour and tone recipes in the spirit of film stocks, with optional grain. Applied to the JPEG.";
-		self->icon = EM_ICON_FILM;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->on_ycc = on_ycc;

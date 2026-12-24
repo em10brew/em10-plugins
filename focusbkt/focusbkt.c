@@ -62,11 +62,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 	if (a->version < 5) return 5;
 	api = a;
 	self->name = "FOCUSBKT";
-	if (a->version >= 6) {
-		self->title = "Focus bracket";
-		self->desc = "Moves the focus on by Step after every picture, for stacking. Lens in MF; Time Lapse makes it hands-off.";
-		self->icon = EM_ICON_FOCUS;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->active = active;

@@ -176,11 +176,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 	tone_mem = a->alloc(512);
 	if (!lut_mem || !tone_mem) return 1;
 	self->name = "PARTCOL";
-	if (a->version >= 6) {
-		self->title = "Partial colour";
-		self->desc = "The older CPU colour splash: slower than Colour splash, with monotone filters and tone.";
-		self->icon = EM_ICON_PICKER;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->on_ycc = on_ycc;

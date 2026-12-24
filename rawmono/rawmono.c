@@ -207,11 +207,6 @@ int em_main(const struct em_api *a, struct em_plugin *self)
 	lut_mem = a->alloc(4 * LN);
 	if (!lut_mem) return 1;
 	self->name = "RAWMONO";
-	if (a->version >= 6) {
-		self->title = "Raw monochrome";
-		self->desc = "Rebuilds the picture from the raw photosites, one per pixel and no demosaic, as a sensor without a colour filter would.";
-		self->icon = EM_ICON_MONO;
-	}
 	self->settings = settings;
 	self->nsettings = sizeof settings / sizeof *settings;
 	self->on_raw = on_raw;

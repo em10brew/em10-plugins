@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: em10brew/em10-toolchain@v1
+      - run: pip install pillow
+      - run: make -j4
+      - name: What each one says about itself
+        run: |
+          for f in build/*.EMP; do
+            echo "== $f"
+            python3 sdk/emp.py --info "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: build/*.EMP
+      - name: A new plugin builds
+        run: |
+          make new NAME=ci_test
+          make
+          python3 sdk/emp.py --info build/CI_TEST.EMP
+      - uses: actions/checkout@v4
+        with:
+          repository: em10brew/em10-loader
+          path: em10-loader
+      - name: sdk/ is the same as em10-loader's
+        run: |
+          for f in em10.h emp.py plugin.ld isacheck.sh; do
+            diff "sdk/$f" "em10-loader/sdk/$f"
+          done

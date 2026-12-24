@@ -1,0 +1,10 @@
+id = "HWKEY"
+name = "Color key test"
+version = "1.0"
+author = "cmdada"
+description = "Steps through the color key registers of the image processor, for mapping them."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"
+uses = ["color-key"]
+enabled = false

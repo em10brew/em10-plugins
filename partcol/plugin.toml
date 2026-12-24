@@ -1,0 +1,9 @@
+id = "PARTCOL"
+name = "Partial color"
+version = "1.0"
+author = "cmdada"
+description = "Keeps one color on the CPU: slower than Color splash, with monotone filters and tone."
+firmware = ["E-M10 1.4"]
+api = 3
+logo = "logo.png"
+enabled = false

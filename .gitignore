@@ -3,3 +3,4 @@ build/
 *.elf
 __pycache__/
 *.pyc
+test/out/

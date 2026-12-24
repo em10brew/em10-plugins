@@ -1,0 +1,10 @@
+id = "FOCUSBKT"
+name = "Focus bracket"
+version = "1.0"
+author = "cmdada"
+description = "Moves the focus on after every picture, for stacking. The lens does not move on the camera yet."
+firmware = ["E-M10 1.4"]
+api = 5
+logo = "logo.png"
+uses = ["focus"]
+enabled = false
