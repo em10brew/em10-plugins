@@ -16,10 +16,8 @@ What's here
 
   flat        A flat profile for grading later: it takes the color down in the
               image processor while the "Flat" Picture Mode holds contrast,
-              sharpness and saturation at the floor. (That Picture Mode comes from
-              a separate firmware patch, so on the plain loader build flat loads
-              but has nothing to act on.) It's about eighty lines and easy to
-              read.
+              sharpness and saturation at the floor. It's about eighty lines and
+              easy to read.
   partcol     Partial color. Keeps one hue and turns everything else gray. Runs
               on the CPU by borrowing the e-Portrait develop path, so it's slow
               (seconds) but needs no special hardware.
