@@ -1,0 +1,64 @@
+em10-plugins
+============
+
+Plugins for the E-M10 loader. Each one is a tiny freestanding C program that
+the loader runs on the camera off the SD card, with no reflash. Build them, drop
+the .EMP files and LOAD.TXT into C:\PLUGINS\ on the card, and they come up with
+the camera and get a card on the Homebrew page.
+
+You need the loader installed first. That's em10-exploit, and the walkthrough
+is on the wiki:
+
+    https://em10.adabit.org
+
+What's here
+-----------
+
+  flat        A flat profile for grading later: it takes the color down in the
+              image processor while the "Flat" Picture Mode holds contrast,
+              sharpness and saturation at the floor. (That Picture Mode comes from
+              a separate firmware patch, so on the plain loader build flat loads
+              but has nothing to act on.) It's about eighty lines and easy to
+              read.
+  partcol     Partial color. Keeps one hue and turns everything else gray. Runs
+              on the CPU by borrowing the e-Portrait develop path, so it's slow
+              (seconds) but needs no special hardware.
+  hwcol       Partial color using the image processor's own color key, which we
+              found behind an art filter that isn't in any menu. It's instant,
+              and it works in live view.
+  hwkey       A thin shell over that color-key register, for poking at it.
+  rawmono     The raw sensor photosites as pixels with no demosaic, so you get a
+              monochrome frame. Split across the three cores to keep it bearable.
+  filmsim     Film looks and grain.
+  sysdump     Reads flash regions off the camera to the card. How the boot code
+              in em10-fw's notes got dumped in the first place.
+  focusbkt    Focus bracketing. Steps the lens between shots so a stack can be
+              combined on a computer. WARNING: this one does not work yet. The
+              whole path runs in the emulator and the plugin loads on the camera,
+              but the lens on the camera does not move. We still don't know why
+              mode-4 lens pulses get refused on this generation. If you do, see
+              the issue.
+
+Building
+--------
+
+You need an mn10300-elf GCC on PATH (em10-fw's setup.sh builds the binutils but
+not the compiler; build one with crosstool-NG, or take the pre-built .EMP files
+from the release):
+
+    make                       # -> build/*.EMP and LOAD.TXT
+    make TOOLCHAIN=/path/to/mn10300-elf-
+
+Then copy build/*.EMP and build/LOAD.TXT to C:\PLUGINS\ on the card.
+
+Write your own
+--------------
+
+sdk/ here is a copy of em10-loader's SDK, and em10.h is the whole API. The
+smallest plugins are about eighty lines: flat/flat.c and hwkey/hwkey.c each
+register a setting or two and act on a callback. emp.py packs your built ELF into
+an EMP; the loader does the rest. If you add a plugin, open a PR, and if it's
+doing something new on the hardware, write it up on the wiki so the next person
+doesn't start from zero.
+
+GPL-3.0. By ada (cmdada).
