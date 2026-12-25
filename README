@@ -69,8 +69,9 @@ register a setting or two and act on a callback. emp.py packs the built ELF, the
 plugin.toml and the logo into an EMP, and emp.py --info shows what one says about
 itself.
 
-test/ runs the loader and every plugin in em10emu. Clone this repo as plugins/
-inside an em10-fw checkout, with the loader's files in plugins/build/.
+test/ runs the loader and every plugin in em10emu. Clone em10-loader and this
+repo inside an em10-fw checkout, then run `python3 tools/ci.py all` there. It
+gets the stock firmware, builds everything and runs the tests.
 
 If you add a plugin, open a PR, and if it's
 doing something new on the hardware, write it up on the wiki so the next person
