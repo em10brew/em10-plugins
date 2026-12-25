@@ -6,7 +6,7 @@ for byte.
   python3 selftest.py                       every picture plugin, at the same time
   python3 selftest.py [--plugin NAME[+NAME]] [--extra N] [PHOTO.jpg] [Setting=Option ...]
 
-NAME is partcol, filmsim, rawmono or template; rawmono+filmsim loads both, and
+NAME is a key of PLUGINS below; rawmono+filmsim loads both, and
 the host runs them in the order given, which is the order the loader has to
 get right: raw plugins first, whatever the files are called.
 
@@ -49,13 +49,23 @@ PLUGINS = {
                 {'Look': 'Chrome', 'Grain': 'Fine'}, False),
     'rawmono': ('RAWMONO', {'RawMono': ['Off', 'On'], 'Tone': ['Low', 'Normal', 'High']},
                 {'RawMono': 'On', 'Tone': 'Normal'}, True),
+    'keystone': ('KEYSTONE', {'Keystone': ['Off', 'On'], 'Vertical': [str(n) for n in range(-30, 31, 2)],
+                              'Horizontal': [str(n) for n in range(-30, 31, 2)]},
+                 {'Keystone': 'On', 'Vertical': '10', 'Horizontal': '0'}, False),
+    'negative': ('NEGATIVE', {'Film': ['Off', 'Color', 'B&W'], 'Contrast': ['Low', 'Normal', 'High'],
+                              'Brightness': [str(n) for n in range(-5, 6)], 'Measure': ['Each', 'Hold']},
+                 {'Film': 'Color', 'Contrast': 'Normal', 'Brightness': '0'}, False),
+    'rawexpo': ('RAWEXPO', {'Raw check': ['Off', 'On'], 'Mark clipped': ['Off', 'On'],
+                            'Histogram': ['Off', 'Small', 'Large'],
+                            'Corner': ['Lower left', 'Lower right', 'Upper left', 'Upper right']},
+                {'Raw check': 'On', 'Mark clipped': 'On', 'Histogram': 'Small'}, True),
     'template': ('TEMPLATE', {'Brighten': ['Off', 'On'], 'Amount': [str(n) for n in range(-50, 51, 5)]},
                  {'Brighten': 'On', 'Amount': '35'}, False),
 }
 
 
-def mosaic(rgb):
-    """12-bit RGGB raw of an sRGB picture with a MARGIN of edge photosites"""
+def mosaic(rgb, push=0):
+    """12-bit RGGB raw of an sRGB picture with a MARGIN of edge photosites, overexposed by push stops"""
     a = rgb.astype(np.float64) / 255
     lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
     lin = np.pad(lin, ((MARGIN, MARGIN), (MARGIN, MARGIN), (0, 0)), mode='edge')
@@ -65,7 +75,7 @@ def mosaic(rgb):
     raw[0::2, 1::2] = lin[0::2, 1::2, 1]
     raw[1::2, 0::2] = lin[1::2, 0::2, 1]
     raw[1::2, 1::2] = lin[1::2, 1::2, 2]
-    return np.rint(256 + raw * 3600).astype('<u2'), w, h
+    return np.minimum(np.rint(256 + raw * 3600 * 2 ** push), 4095).astype('<u2'), w, h
 
 
 def pack12(raw):
@@ -124,16 +134,16 @@ def test_picture(photo):
     return (rgb * 255).astype(np.uint8)
 
 
-def one(names, extra=0, photo=None, chosen=None):
+def one(names, extra=0, photo=None, chosen=None, push=0):
     """(passed, what to print)"""
-    tag = 'self-' + '+'.join(names)
+    tag = 'self-' + '+'.join(names) + ''.join(f'-{v}'.replace(' ', '') for v in (chosen or {}).values())
     out = emurun.OUT / tag
     out.mkdir(parents=True, exist_ok=True)
     pic = test_picture(photo)
     ycc = to_ycc(pic)
     (out / 'in.yuv').write_bytes(ycc)
     to_rgb(ycc).save(out / 'in.png')
-    raw, rw, rh = mosaic(pic)
+    raw, rw, rh = mosaic(pic, push)
     (out / 'in.raw').write_bytes(pack12(raw))
     wants_raw = any(PLUGINS[n][3] for n in names)
 
@@ -191,6 +201,9 @@ def main():
         jobs = [(names, extra, next((a for a in args if '=' not in a), None), dict(a.split('=', 1) for a in args if '=' in a))]
     else:
         jobs = [(['partcol'],), (['filmsim'],), (['rawmono'],), (['template'],), (['rawmono', 'filmsim'],)]
+        jobs += [(['keystone'],), (['keystone'], 0, None, {'Vertical': '-20', 'Horizontal': '14'}),
+                             (['negative'],), (['negative'], 0, None, {'Film': 'B&W', 'Contrast': 'High', 'Brightness': '3'}),
+                             (['rawexpo'],), (['rawexpo'], 0, None, {'Histogram': 'Large', 'Corner': 'Upper right'}, 1)]
     with ThreadPoolExecutor(6) as pool:
         results = list(pool.map(lambda j: one(*j), jobs))
     print('\n'.join(t for _, t in results))

@@ -1,0 +1,9 @@
+id = "NEGATIVE"
+name = "Film negatives"
+version = "1.0"
+author = "cmdada"
+description = "Turns a photographed film negative into a positive. Fill the frame with the film. JPEG only."
+firmware = ["E-M10 1.4"]
+api = 8
+logo = "logo.png"
+enabled = false

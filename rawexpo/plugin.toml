@@ -1,0 +1,9 @@
+id = "RAWEXPO"
+name = "Raw exposure"
+version = "1.0"
+author = "cmdada"
+description = "Draws the raw histogram and stripes over clipped spots on the JPEG. For RAW+JPEG."
+firmware = ["E-M10 1.4"]
+api = 8
+logo = "logo.png"
+enabled = false

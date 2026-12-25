@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from emurun import BUILD, HOMEBREW, OUT, folder, run, symbols, timeline
 
-ALL = ['FILMSIM', 'FLAT', 'FOCUSBKT', 'HWCOL', 'HWKEY', 'PARTCOL', 'RAWMONO', 'SYSDUMP']
+ALL = ['FILMSIM', 'FLAT', 'FOCUSBKT', 'HWCOL', 'HWKEY', 'KEYSTONE', 'NEGATIVE', 'PARTCOL', 'RAWEXPO', 'RAWMONO', 'SYSDUMP']
 ON = ['FILMSIM', 'FLAT', 'HWCOL', 'RAWMONO']                # the others start switched off
 LEAVE = ['m', 'm', (1, 'm')]                               # settings, list, then one file request
 INFO = 32                                                  # struct em_info in the file
@@ -82,14 +82,14 @@ def default(ck):
 
 
 def everything(ck):
-    """all eight on: more than the memory holds, and the page says which"""
+    """all of them on: more than the memory holds, and the page says which"""
     sd = folder('load-everything', ALL, [f'{p}=On' for p in ALL])
     c, log = run('load-everything', timeline(HOMEBREW + ['u', 'u']), sd)
     sane(ck, log)
     got = outcome(plog(sd))
     failed = [k for k, v in got.items() if v != 'loaded']
-    ck('only one is left out', len(failed), 1)
-    ck('for want of memory', 'not enough plugin memory left' in got[failed[0]], True)
+    ck('how many are left out', len(failed), 2)
+    ck('for want of memory', {got[f] for f in failed}, {'not enough plugin memory left'})
 
 
 def bad(ck):
@@ -106,7 +106,7 @@ def bad(ck):
     (d / 'EMPTY.EMP').write_bytes(b'')
     (d / 'TEXT.EMP').write_text('hello\n')
     edit(BUILD / 'FLAT.EMP', d / 'OTHERFW.EMP', id='OTHERFW', firmware='E-M10 1.3')
-    edit(BUILD / 'FLAT.EMP', d / 'NEWAPI.EMP', id='NEWAPI', api=9)
+    edit(BUILD / 'FLAT.EMP', d / 'NEWAPI.EMP', id='NEWAPI', api=99)
     shutil.copy(BUILD / 'HWCOL.EMP', d / 'HWCOL2.EMP')
     edit(BUILD / 'FLAT.EMP', d / 'lower.emp', id='LOWER')
     (d / '._HWCOL.EMP').write_bytes(bytes.fromhex('00051607') + bytes(4092))    # macOS leaves these

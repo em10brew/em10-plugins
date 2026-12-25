@@ -29,6 +29,13 @@ What's here
   rawmono     The raw sensor photosites as pixels with no demosaic, so you get a
               monochrome frame. Split across the three cores to keep it bearable.
   filmsim     Film looks and grain.
+  keystone    Straightens buildings shot from below. Crops the corners a little.
+              Emulator only so far.
+  negative    Turns a photographed film negative into a positive, color or B&W.
+              Set white balance on the clear film base first. Emulator only so
+              far.
+  rawexpo     Draws the raw histogram on the JPEG, with stripes over the spots
+              that clipped in the raw file. For RAW+JPEG. Emulator only so far.
   sysdump     Reads flash regions off the camera to the card. How the boot code
               in em10-fw's notes got dumped in the first place.
   focusbkt    Focus bracketing. Steps the lens between shots so a stack can be
