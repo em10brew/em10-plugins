@@ -71,7 +71,8 @@ itself.
 
 test/ runs the loader and every plugin in em10emu. Clone em10-loader and this
 repo inside an em10-fw checkout, then run `python3 tools/ci.py all` there. It
-gets the stock firmware, builds everything and runs the tests.
+gets the stock firmware, builds everything and runs the tests. shoottest.py takes
+whole pictures with filmsim, rawmono, flat and hwcol and checks what each one did.
 
 If you add a plugin, open a PR, and if it's
 doing something new on the hardware, write it up on the wiki so the next person

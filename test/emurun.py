@@ -50,13 +50,15 @@ def timeline(keys, start=10.5, step=1.0):
     return out
 
 
-def run(name, keys, sd=None, img=None, pokes=(), load=None, end=None, env=None):
+def run(name, keys, sd=None, img=None, pokes=(), load=None, end=None, env=None, script=()):
     """keys: [(time, key)]; sd: a folder as the card, or img: a card image;
-    pokes: [(time, address, value)], 16 at most. Returns (Core, log text)."""
+    pokes: [(time, address, value)], 16 at most; script: more console script
+    lines, such as the shutter's. Returns (Core, log text)."""
     dis, fw = firmware()
     OUT.mkdir(exist_ok=True)
-    script = OUT / f'{name}.txt'
-    script.write_text('10 :\n' + ''.join(f'{t:.1f} app key {k}\n' for t, k in keys))
+    typed = OUT / f'{name}.txt'
+    lines = [*script, '10 :', *(f'{t:.1f} app key {k}' for t, k in keys)]
+    typed.write_text(''.join(f'{l}\n' for l in sorted(lines, key=lambda l: float(l.split()[0]))))
     e = dict(os.environ, EMU_MISALIGN='stop', **(env or {}))
     if sd:
         e['EMU_SD'] = str(sd)
@@ -72,7 +74,7 @@ def run(name, keys, sd=None, img=None, pokes=(), load=None, end=None, env=None):
     nand = OUT / f'{name}.nand'
     subprocess.run(['cp', '--reflink=auto', str(ROOT / 'emu-state/nand.img'), str(nand)], check=True)
     end = end or (max((t for t, _ in keys), default=10.5) + 3)
-    r = subprocess.run([ROOT / 'emu/em10emu', '-s', f'{end:.1f}', '-i', script, '-m', core, '-N', nand, dis, fw],
+    r = subprocess.run([ROOT / 'emu/em10emu', '-s', f'{end:.1f}', '-i', typed, '-m', core, '-N', nand, dis, fw],
                        env=e, capture_output=True, text=True, errors='replace')
     nand.unlink()
     (OUT / f'{name}.log').write_text(r.stdout + r.stderr)
